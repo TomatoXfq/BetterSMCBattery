@@ -192,13 +192,18 @@ bool Cbetter::tryStopCharging() {
 }
 
 bool Cbetter::tryResumeCharging() {
-	lockedStop = 0;
+	// 硬件恢复成功之前，不要提前清除软件保存的 lockedStop：
+	// 失败时 EC 可能仍保留旧阈值，保留 lockedStop 才能让下次停充重试复用同一阈值，
+	// 保持软件状态与硬件状态一致。
 	bool ok = setChargeThreshold(100);  // 恢复充满
-	chargeState = ok ? State::Idle : State::Error;
-	if (!ok)
-		SYSLOG("cbetter", "resume failed (state=Error)");
-	else
+	if (ok) {
+		lockedStop = 0;
+		chargeState = State::Idle;
 		SYSLOG("cbetter", "resume full ok (state=Idle)");
+	} else {
+		chargeState = State::Error;
+		SYSLOG("cbetter", "resume failed (state=Error, keep lockedStop=%u)", lockedStop);
+	}
 	return ok;
 }
 
