@@ -31,8 +31,9 @@ public:
 	/**
 	 *  Start the boot-time full-charge restore and periodic OCV re-injection.
 	 *  First fire is 15s after boot, then OCV is re-injected every 10s.
+	 *  owner keeps the timer retained for the lifetime of the battery manager.
 	 */
-	static void initialize(IOWorkLoop *workloop);
+	static void initialize(IOWorkLoop *workloop, OSObject *owner);
 
 	/**
 	 *  Set the Lenovo HKEY BCSS charging stop threshold.

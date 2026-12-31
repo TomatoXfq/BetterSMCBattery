@@ -2170,7 +2170,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.6;
 				"MACOSX_DEPLOYMENT_TARGET[arch=ACID32]" = 10.4;
 				MODULE_NAME = ru.usrsse2.BetterSMCBattery;
-				MODULE_VERSION = 1.0.0;
+				MODULE_VERSION = 1.0.1;
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				OTHER_CFLAGS = (
@@ -2249,7 +2249,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.6;
 				"MACOSX_DEPLOYMENT_TARGET[arch=ACID32]" = 10.4;
 				MODULE_NAME = ru.usrsse2.BetterSMCBattery;
-				MODULE_VERSION = 1.0.0;
+				MODULE_VERSION = 1.0.1;
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				OTHER_CFLAGS = (

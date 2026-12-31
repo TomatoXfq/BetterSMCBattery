@@ -318,7 +318,7 @@ void BatteryManager::start() {
 	IOLockUnlock(mainLock);
 
 	// 充电阈值控制（Cbetter）：延迟 15s 恢复充满 + 注入 OCV，之后每 10s 重注入。
-	Cbetter::initialize(workloop);
+	Cbetter::initialize(workloop, this);
 }
 
 bool BatteryManager::batteriesConnected() {

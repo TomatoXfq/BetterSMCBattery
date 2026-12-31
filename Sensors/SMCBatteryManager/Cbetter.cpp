@@ -20,14 +20,19 @@ int Cbetter::initRetries {0};
 bool Cbetter::initDone {false};
 IOTimerEventSource *Cbetter::timer {nullptr};
 
-void Cbetter::initialize(IOWorkLoop *workloop) {
+// 诊断计数器（写到 ioreg，重启后可读，避免依赖内核日志）
+static uint32_t g_ocvCalls {0};
+static uint32_t g_ocvHits {0};
+static uint32_t g_ocvMissing {0};
+
+void Cbetter::initialize(IOWorkLoop *workloop, OSObject *owner) {
 	if (!workloop || timer)
 		return;
 
 	// 延迟 15 秒恢复充电到满（等系统完全稳定，避免启动早期触发 SMI）。
 	// 初始默认「充满 100%」：只有 powerd 发停充信号时才动态设停充点。
 	// 之后每 10 秒补一次 OCV 字段（系统驱动会覆盖 BatteryData，需要周期重注入）。
-	timer = IOTimerEventSource::timerEventSource(nullptr, [](OSObject *, IOTimerEventSource *sender) {
+	timer = IOTimerEventSource::timerEventSource(owner, [](OSObject *, IOTimerEventSource *sender) {
 		if (!sender)
 			return;
 
@@ -219,6 +224,8 @@ void Cbetter::injectBottomOcv() {
 	// 所以必须先 OSDictionary::withDictionary 复制（副本 mutable），在副本上补字段，
 	// 再整体 setProperty 替换。系统驱动更新电量时也会整体覆盖，因此这里做成幂等：
 	// 字段已存在就跳过，缺失才补，并由外层周期 timer 反复调用。
+	g_ocvCalls++;
+
 	auto iterator = IORegistryIterator::iterateOver(gIOServicePlane, kIORegistryIterateRecursively);
 	auto name = OSString::withCString("AppleSmartBattery");
 	if (iterator && name) {
@@ -241,12 +248,29 @@ void Cbetter::injectBottomOcv() {
 							}
 							entry->setProperty("BatteryData", copy);
 							copy->release();
+							g_ocvHits++;
 							DBGLOG("cbetter", "ocv inject: re-injected UsableBottomOcv=14800 + Dod0AtQualifiedQmax=0");
 						}
 					}
 				} else {
+					g_ocvMissing++;
 					DBGLOG("cbetter", "ocv inject: BatteryData dict not found yet");
 				}
+
+				// 诊断属性：重启后 ioreg -rn AppleSmartBattery | grep OcvInject 可见
+				if (auto n = OSNumber::withNumber(g_ocvCalls, 32)) {
+					entry->setProperty("OcvInjectCalls", n);
+					n->release();
+				}
+				if (auto n = OSNumber::withNumber(g_ocvHits, 32)) {
+					entry->setProperty("OcvInjectHits", n);
+					n->release();
+				}
+				if (auto n = OSNumber::withNumber(g_ocvMissing, 32)) {
+					entry->setProperty("OcvInjectMissing", n);
+					n->release();
+				}
+
 				break;
 			}
 		}
