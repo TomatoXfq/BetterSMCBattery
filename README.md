@@ -39,8 +39,7 @@ Details:
 
 - macOS `powerd` signals "stop charging" by writing the SMC keys `bvt0` (fallback path) or
   `CHLS` (SOC-limit path, used when `UsableBottomOcv` is available). These keys carry
-  only an on/off switch — the percentage is computed by the fuel gauge on real Macs and
-  never comes back to SMC.
+  only an on/off switch.
 - `BetterSMCBattery` registers both keys and, on a stop signal, calls the Lenovo EC
   ACPI method `BCSS` (`LEN0268`) with a charge-stop threshold.
 - To make `powerd` take the `CHLS` path at all, the kext injects `UsableBottomOcv =
