@@ -15,7 +15,7 @@ inside the battery gauge firmware. On Intel hardware there is no such firmware h
 will happily show "Charging Paused" while the charger keeps pumping current.
 BetterSMCBattery closes that gap for hardware whose EC exposes a charge threshold.
 
-> Status: **1.0.0 — Lenovo ThinkPad only (verified on ThinkPad T14 Gen 3).**
+> Status: **1.0.1 — Lenovo ThinkPad only (verified on ThinkPad T14 Gen 3).**
 
 ---
 
@@ -50,7 +50,7 @@ Details:
 - A resume signal ("Charge to Full Now" / SOC limit disabled) sets the threshold back to
   100% (EC value `0` = no limit) and clears the lock.
 
-## Implemented (1.0.0)
+## Implemented (1.0.1)
 
 - **Lenovo ThinkPad Platform** — ACPI `HKEY` device `LEN0268`, methods `BCSS` / `BCSG`,
   via I/O `0xB2` SMI. Parameter format: `value | (battery << 8)` for writes, battery

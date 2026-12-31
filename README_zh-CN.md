@@ -13,7 +13,7 @@ ACPI 电池充电阈值接口，从而让电池**物理上停止充电**，而�
 「已暂停充电」，一边让充电器继续给电池充电。BetterSMCBattery 为那些 EC 暴露了
 充电阈值的硬件补上了这一环。
 
-> 状态：**1.0.0 — 仅支持联想 ThinkPad（已在 ThinkPad T14 Gen 3 上验证）。**
+> 状态：**1.0.1 — 仅支持联想 ThinkPad（已在 ThinkPad T14 Gen 3 上验证）。**
 
 ---
 
@@ -46,7 +46,7 @@ powerd  ──写 SMC key──▶  bvt0 / CHLS
 - 恢复信号（「立即充满」/ 关闭 SOC 上限）会把阈值设回 100%（EC 值 `0` = 无限制），
   并清除锁定。
 
-## 已实现（1.0.0）
+## 已实现（1.0.1）
 
 - **联想 ThinkPad 平台** — ACPI `HKEY` 设备 `LEN0268`，方法 `BCSS` / `BCSG`，
   通过 I/O `0xB2` SMI。写参数格式：`value | (battery << 8)`，读参数为电池编号。
