@@ -36,8 +36,7 @@ powerd  ──写 SMC key──▶  bvt0 / CHLS
 细节：
 
 - macOS `powerd` 通过写 SMC key `bvt0`（回退路径）或 `CHLS`（SOC 上限路径，当
-  `UsableBottomOcv` 可用时使用）来发出「停止充电」信号。这些 key 只携带开/关
-  开关——真正的百分比由 Mac 的电量计计算，永远不会回传到 SMC。
+  `UsableBottomOcv` 可用时使用）来发出「停止充电」信号。
 - `BetterSMCBattery` 注册这两个 key，并在收到停止信号时，调用联想 EC 的 ACPI
   方法 `BCSS`（`LEN0268`）设置充电停止阈值。
 - 为了让 `powerd` 走 `CHLS` 路径，kext 会向 `AppleSmartBattery` 的 `BatteryData`
@@ -51,7 +50,7 @@ powerd  ──写 SMC key──▶  bvt0 / CHLS
 - **联想 ThinkPad 平台** — ACPI `HKEY` 设备 `LEN0268`，方法 `BCSS` / `BCSG`，
   通过 I/O `0xB2` SMI。写参数格式：`value | (battery << 8)`，读参数为电池编号。
   设置 100% 时会写成 `0`（EC 把 0 当作「无限制」）。
-- **翻译状态机** — `Idle` / `Stopped` / `Error`。kext 绝不会把失败的 EC 操作悄悄
+- **翻译状态机** — `Idle` / `Stopped` / `Error`。kext 不会把失败的 EC 操作悄悄
   当作 `Stopped`；失败时状态进入 `Error`，并向 `powerd` 返回 `SmcError`。
 - **写后校验** — 对具体阈值（1–99），写入 `BCSS` 后通过 `BCSG` 读回，只有值一致才
   算成功。恢复「充满」（EC 值 `0` = 无限制）只要求写入成功——EC 不会立刻可靠地
