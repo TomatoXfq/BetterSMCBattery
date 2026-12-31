@@ -3,6 +3,9 @@
 //  SMCBatteryManager
 //
 //  Copyright © 2018 usrsse2. All rights reserved.
+//  Modified portions Copyright © 2026 TomatoXfq.
+//
+//  BetterSMCBattery: added BNCR / BTLC reporting keys.
 //
 
 #ifndef KeyImplementations_hpp
@@ -49,17 +52,6 @@ class CHBV : public BatKey { protected: SMC_RESULT readAccess() override; };
 class CHLC : public BatKey { protected: SMC_RESULT readAccess() override; };
 class BNCR : public BatKey { protected: SMC_RESULT readAccess() override; };
 class BTLC : public BatKey { protected: SMC_RESULT readAccess() override; };
-class BVT0 : public BatKey {
-protected:
-	SMC_RESULT readAccess() override;
-	SMC_RESULT update(const SMC_DATA *src) override;
-};
-
-class CHLS : public BatKey {
-protected:
-	SMC_RESULT readAccess() override;
-	SMC_RESULT update(const SMC_DATA *src) override;
-};
 
 //TODO: implement these
 // class D0IR : public BatKey { using BatKey::BatKey; protected: SMC_RESULT readAccess() override; };

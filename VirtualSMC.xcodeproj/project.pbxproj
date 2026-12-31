@@ -26,6 +26,8 @@
 		35ABAEF920ED582600534E67 /* BatteryManager.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 35ABAEF720ED582600534E67 /* BatteryManager.hpp */; };
 		35DF6DD220E16D1C00604535 /* KeyImplementations.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 35DF6DD020E16D1C00604535 /* KeyImplementations.cpp */; };
 		35DF6DD320E16D1C00604535 /* KeyImplementations.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 35DF6DD120E16D1C00604535 /* KeyImplementations.hpp */; };
+		CBE7C0DE00000000000000A1 /* Cbetter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CBE7C0DE00000000000000A2 /* Cbetter.cpp */; };
+		CBE7C0DE00000000000000B1 /* Cbetter.hpp in Headers */ = {isa = PBXBuildFile; fileRef = CBE7C0DE00000000000000B2 /* Cbetter.hpp */; };
 		35F03CE520D5A1CF00CA1D2D /* AmbientLightValue.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 35F03CE320D5A1CF00CA1D2D /* AmbientLightValue.cpp */; };
 		35F03CE620D5A1CF00CA1D2D /* AmbientLightValue.hpp in Headers */ = {isa = PBXBuildFile; fileRef = 35F03CE420D5A1CF00CA1D2D /* AmbientLightValue.hpp */; };
 		AB3F62662169880300E4EFFD /* NuvotonDevice.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AB8CD0C321693FD4002FB4D2 /* NuvotonDevice.cpp */; };
@@ -316,6 +318,8 @@
 		35ADDBA120F2135C0077BCFD /* kern_compat.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = kern_compat.hpp; sourceTree = "<group>"; };
 		35DF6DD020E16D1C00604535 /* KeyImplementations.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = KeyImplementations.cpp; sourceTree = "<group>"; };
 		35DF6DD120E16D1C00604535 /* KeyImplementations.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = KeyImplementations.hpp; sourceTree = "<group>"; };
+		CBE7C0DE00000000000000A2 /* Cbetter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Cbetter.cpp; sourceTree = "<group>"; };
+		CBE7C0DE00000000000000B2 /* Cbetter.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Cbetter.hpp; sourceTree = "<group>"; };
 		35F03CE320D5A1CF00CA1D2D /* AmbientLightValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AmbientLightValue.cpp; sourceTree = "<group>"; };
 		35F03CE420D5A1CF00CA1D2D /* AmbientLightValue.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = AmbientLightValue.hpp; sourceTree = "<group>"; };
 		6F8741D724CE58BA00ED8B06 /* Battery Information Supplement.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = "Battery Information Supplement.md"; path = "Docs/Battery Information Supplement.md"; sourceTree = "<group>"; };
@@ -681,6 +685,8 @@
 				35A7B40C20CC337F00DAF347 /* SMCBatteryManager.hpp */,
 				35DF6DD020E16D1C00604535 /* KeyImplementations.cpp */,
 				35DF6DD120E16D1C00604535 /* KeyImplementations.hpp */,
+				CBE7C0DE00000000000000A2 /* Cbetter.cpp */,
+				CBE7C0DE00000000000000B2 /* Cbetter.hpp */,
 				35AB9A5F20ECC51F001FBD53 /* ACPIBattery.cpp */,
 				35AB9A6020ECC51F001FBD53 /* ACPIBattery.hpp */,
 				35ABAEF220ED577F00534E67 /* ACPIACAdapter.cpp */,
@@ -948,6 +954,7 @@
 				35AB9A6220ECC51F001FBD53 /* ACPIBattery.hpp in Headers */,
 				35ABAEF920ED582600534E67 /* BatteryManager.hpp in Headers */,
 				35DF6DD320E16D1C00604535 /* KeyImplementations.hpp in Headers */,
+				CBE7C0DE00000000000000B1 /* Cbetter.hpp in Headers */,
 				352D134420D1AC7400DAFCCD /* SMCSMBusController.hpp in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1484,6 +1491,7 @@
 				35AB9A6120ECC51F001FBD53 /* ACPIBattery.cpp in Sources */,
 				35ABAEF820ED582600534E67 /* BatteryManager.cpp in Sources */,
 				35DF6DD220E16D1C00604535 /* KeyImplementations.cpp in Sources */,
+				CBE7C0DE00000000000000A1 /* Cbetter.cpp in Sources */,
 				352D134320D1AC7000DAFCCD /* SMCSMBusController.cpp in Sources */,
 				35A7B40F20CC337F00DAF347 /* SMCBatteryManager.cpp in Sources */,
 			);
@@ -2162,7 +2170,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.6;
 				"MACOSX_DEPLOYMENT_TARGET[arch=ACID32]" = 10.4;
 				MODULE_NAME = ru.usrsse2.BetterSMCBattery;
-				MODULE_VERSION = 0.0.1;
+				MODULE_VERSION = 1.0.0;
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				OTHER_CFLAGS = (
@@ -2241,7 +2249,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.6;
 				"MACOSX_DEPLOYMENT_TARGET[arch=ACID32]" = 10.4;
 				MODULE_NAME = ru.usrsse2.BetterSMCBattery;
-				MODULE_VERSION = 0.0.1;
+				MODULE_VERSION = 1.0.0;
 				MODULE_START = "$(PRODUCT_NAME)_kern_start";
 				MODULE_STOP = "$(PRODUCT_NAME)_kern_stop";
 				OTHER_CFLAGS = (

@@ -3,6 +3,9 @@
 //  SMCBatteryManager
 //
 //  Copyright © 2018 usrsse2. All rights reserved.
+//  Modified portions Copyright © 2026 TomatoXfq.
+//
+//  BetterSMCBattery: added BNCR / BTLC reporting keys.
 //
 
 #include "KeyImplementations.hpp"
@@ -272,58 +275,6 @@ SMC_RESULT BTLC::readAccess() {
 	uint32_t *ptr = reinterpret_cast<uint32_t *>(data);
 	*ptr = 0;
 	return SmcSuccess;
-}
-
-SMC_RESULT BVT0::readAccess() {
-	// bvt0 回显：返回当前 SOC limit 开关状态（由 update 写入的值）。
-	// 1 = powerd 请求停充，0 = 恢复充电。
-	return SmcSuccess;
-}
-
-SMC_RESULT BVT0::update(const SMC_DATA *src) {
-	// 翻译官：powerd 通过写 bvt0（notifyDOD0StateToSMC:）下达 SOC limit 停充/恢复命令。
-	// 该 key 在 Intel 黑苹果的 EC 上本不存在（写失败 0xe00002f0 → "SOC limit disabled"）。
-	// 这里拦截写入，翻译成 Lenovo EC 的 BCSS 充电停止阈值。
-	// 停充点只锁定一次：首次停充信号按「当前电量 +1%」锁定，之后不再跟随电量上涨。
-	// 失败上抛：EC 写失败或读回不符时返回 SmcError，让 powerd 感知失败。
-	uint8_t value = src[0];
-	bool ok;
-	if (value) {
-		ok = BatteryManager::getShared()->tryStopCharging();
-		SYSLOG("bmgr", "bvt0 translate: stop %s", ok ? "ok" : "FAILED");
-	} else {
-		ok = BatteryManager::getShared()->tryResumeCharging();
-		SYSLOG("bmgr", "bvt0 translate: resume %s", ok ? "ok" : "FAILED");
-	}
-	if (!ok)
-		return SmcError;
-	return BatKey::update(src);
-}
-
-SMC_RESULT CHLS::readAccess() {
-	// CHLS 回显：data[0]=socLimit、data[1]=drain/noChargeToFull（由 update 写入）。
-	return SmcSuccess;
-}
-
-SMC_RESULT CHLS::update(const SMC_DATA *src) {
-	// 翻译官：powerd 通过写 CHLS 下达 SOC limit 停充/恢复命令。
-	// 结构（2 字节）：byte0 = socLimit（主开关），byte1 = (noChargeToFull<<1)|(drain&1)。
-	// Intel 黑苹果 VirtualSMC 没注册该 key → 写失败 0xe00002f0 → "Failed to activate
-	// SOC limit"。这里拦截写入，按 socLimit 翻译成 Lenovo EC 的 BCSS 充电停止阈值。
-	// 停充点只锁定一次：首次停充信号按「当前电量 +1%」锁定，之后不再跟随电量上涨。
-	// 失败上抛：EC 写失败或读回不符时返回 SmcError，让 powerd 感知失败。
-	uint8_t socLimit = src[0];
-	bool ok;
-	if (socLimit) {
-		ok = BatteryManager::getShared()->tryStopCharging();
-		SYSLOG("bmgr", "chls translate: stop %s (byte1=%u)", ok ? "ok" : "FAILED", src[1]);
-	} else {
-		ok = BatteryManager::getShared()->tryResumeCharging();
-		SYSLOG("bmgr", "chls translate: resume %s (byte1=%u)", ok ? "ok" : "FAILED", src[1]);
-	}
-	if (!ok)
-		return SmcError;
-	return BatKey::update(src);
 }
 
 SMC_RESULT TB0T::readAccess() {

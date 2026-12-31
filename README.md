@@ -1,9 +1,11 @@
 # BetterSMCBattery
 
+> 中文文档：[README_zh-CN.md](README_zh-CN.md)
+
 **Make macOS Optimized Battery Charging actually work on Intel Hackintosh.**
 
 BetterSMCBattery is a fork of [VirtualSMC](https://github.com/acidanthera/VirtualSMC)'s
-`SMCBatteryManager` sensor plugin. It acts as a *translator*: it takes the charge-stop
+`SMCBatteryManager` sensor plugin. Its `Cbetter` module bridges the charge-stop
 and charge-resume signals that macOS `powerd` writes to SMC, and forwards them to the
 ACPI battery-charge threshold interface of the Embedded Controller (EC), so the battery
 physically stops charging instead of merely showing a "Charging Paused" label in the UI.
@@ -13,7 +15,7 @@ inside the battery gauge firmware. On Intel hardware there is no such firmware h
 will happily show "Charging Paused" while the charger keeps pumping current.
 BetterSMCBattery closes that gap for hardware whose EC exposes a charge threshold.
 
-> Status: **0.0.1 — early release, Lenovo ThinkPad only (verified on ThinkPad T14 Gen 3).**
+> Status: **1.0.0 — Lenovo ThinkPad only (verified on ThinkPad T14 Gen 3).**
 
 ---
 
@@ -48,7 +50,7 @@ Details:
 - A resume signal ("Charge to Full Now" / SOC limit disabled) sets the threshold back to
   100% (EC value `0` = no limit) and clears the lock.
 
-## Implemented (0.0.1)
+## Implemented (1.0.0)
 
 - **Lenovo ThinkPad Platform** — ACPI `HKEY` device `LEN0268`, methods `BCSS` / `BCSG`,
   via I/O `0xB2` SMI. Parameter format: `value | (battery << 8)` for writes, battery
@@ -56,8 +58,10 @@ Details:
 - **Translator state machine** — `Idle` / `Stopped` / `Error`. The kext never silently
   turns a failed EC operation into `Stopped`; a failure puts the state in `Error` and the
   SMC write returns `SmcError` to `powerd`.
-- **Verified writes** — after `BCSS`, the threshold is read back via `BCSG`; only a
-  matching value is treated as success.
+- **Verified writes** — for concrete thresholds (1–99), `BCSS` is written and then read
+  back via `BCSG`, and only a matching value counts as success. Restoring "charge to full"
+  (EC value `0` = no limit) only requires the write to succeed — the EC does not reliably
+  echo back `0` right away, matching upstream `thinkpad_acpi` behaviour.
 - **Dynamic stop point, locked once** — the first stop signal locks
   `current charge + 1%`; later repeated `powerd` signals reuse the locked value instead
   of creeping upward with the state of charge. A resume signal clears the lock so the
@@ -139,6 +143,9 @@ xcodebuild -target SMCBatteryManager -configuration Release build
 - [Lilu](https://github.com/acidanthera/Lilu) — kernel patching framework.
 - ThinkPad EC charge threshold interface (`HKEY.BCSS` / `BCSG`) as documented in the
   Linux `thinkpad_acpi` driver.
+
+For a per-file breakdown of inherited vs. modified vs. new code, see
+[CODE_ORIGIN.md](CODE_ORIGIN.md).
 
 ## License
 

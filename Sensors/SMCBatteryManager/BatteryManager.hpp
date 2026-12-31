@@ -1,11 +1,14 @@
 //
-//  SMCBatteryManager.hpp
+//  BatteryManager.hpp
 //  SMCBatteryManager
 //
 //  Copyright © 2018 usrsse2. All rights reserved.
+//  Modified portions Copyright © 2026 TomatoXfq.
 //
 //  Portions copyright © 2009 Superhai.
 //  VoodooBattery. Contact http://www.superhai.com/
+//
+//  BetterSMCBattery: charging threshold integration extracted to Cbetter.
 //
 
 #ifndef BatteryManagerBase_hpp
@@ -68,49 +71,6 @@ public:
 	 *  Start battery manager up
 	 */
 	void start();
-
-	/**
-	 *  Set charge stop threshold via Lenovo HKEY BCSS.
-	 *  stopPercent: 1-99 sets the stop threshold; >=100 restores full charge (EC uses 0 for "charge to 100%").
-	 *  @return true if BCSS write succeeded and BCSG readback matched the expected value.
-	 */
-	bool setChargeThreshold(uint32_t stopPercent);
-
-	/**
-	 *  Inject AppleSmartBattery IORegistry properties so powerd's SOC-limit
-	 *  (optimized battery charging) can activate on Intel Hackintosh.
-	 *  Without these, powerd reads "UsableBottomOcv" -> "Invalid key" ->
-	 *  SOC limit disabled -> it never sends bvt0=1, so our translator never stops charging.
-	 */
-	void injectBottomOcv();
-
-	/**
-	 *  Current battery charge level in percent (0 if unknown). Must not hold stateLock.
-	 */
-	uint32_t currentChargePercent();
-
-	/**
-	 *  Translator state machine: Idle (charging to full) / Stopped (charge stopped) / Error (EC op failed).
-	 */
-	enum class TranslatorState : uint8_t {
-		Idle = 0,
-		Stopped = 1,
-		Error = 2
-	};
-
-	/**
-	 *  Try to stop charging: locks「current SOC + 1%」on first call, reuses it afterwards,
-	 *  then writes EC. Success -> Stopped, failure -> Error (never silently Stopped).
-	 *  @return true if EC really stopped, false otherwise.
-	 */
-	bool tryStopCharging();
-
-	/**
-	 *  Try to resume full charging: clears the lock and restores full charge.
-	 *  Success -> Idle, failure -> Error.
-	 *  @return true on success, false on failure.
-	 */
-	bool tryResumeCharging();
 
 	/**
 	 *  Power source interest handler type
@@ -199,17 +159,6 @@ private:
 	static BatteryManager *instance;
 
 	/**
-	 *  Translator's locked stop point (0 = unlocked). Locked on first stop signal,
-	 *  cleared on resume signal. Guarded by serialized SMC write path.
-	 */
-	uint32_t lockedStop {0};
-
-	/**
-	 *  Translator state. Guarded by serialized SMC write path (same as lockedStop).
-	 */
-	TranslatorState translatorState {TranslatorState::Idle};
-
-	/**
 	 *  Not publicly exported notifications
 	 */
 	enum {
@@ -252,19 +201,6 @@ private:
 	 *  Workloop timer event sources for refresh scheduling
 	 */
 	IOTimerEventSource *timerEventSource {nullptr};
-
-	/**
-	 *  Periodic timer: first fires after 15s to restore full charge (threshold=100)
-	 *  and inject the OCV keys, then re-fires every 10s to re-inject OCV.
-	 *  powerd needs BatteryData["UsableBottomOcv"] to activate SOC limit on Intel
-	 *  Hackintosh, but AppleSmartBatteryManager keeps overwriting BatteryData.
-	 */
-	IOTimerEventSource *chargeThresholdTimer {nullptr};
-
-	/**
-	 *  Whether the one-time 15s full-charge restore has already run.
-	 */
-	bool chargeThresholdInitDone {false};
 
 	/**
 	 *  Initial device check on startup

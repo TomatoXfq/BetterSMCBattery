@@ -1,11 +1,15 @@
 //
-//  SMCBatteryManager.cpp
+//  BatteryManager.cpp
 //  SMCBatteryManager
 //
 //  Copyright © 2018 usrsse2. All rights reserved.
+//  Modified portions Copyright © 2026 TomatoXfq.
+//
+//  BetterSMCBattery: batteriesAreFull adjustment; charging threshold control moved to Cbetter.
 //
 
 #include "BatteryManager.hpp"
+#include "Cbetter.hpp"
 #include <Headers/kern_time.hpp>
 #include <libkern/c++/OSNumber.h>
 
@@ -313,215 +317,8 @@ void BatteryManager::start() {
 	}
 	IOLockUnlock(mainLock);
 
-	// 延迟 15 秒恢复充电到满（等系统完全稳定，避免启动早期触发 SMI）。
-	// 初始默认"充满 100%"：只有 powerd 发停充信号时，翻译官才动态设停充点。
-	// 之后每 10 秒补一次 OCV 字段（系统驱动会覆盖 BatteryData，需要周期重注入）。
-	if (workloop && !chargeThresholdTimer) {
-		chargeThresholdTimer = IOTimerEventSource::timerEventSource(this, [](OSObject *object, IOTimerEventSource *sender) {
-			auto bm = OSDynamicCast(BatteryManager, object);
-			if (bm && sender) {
-				if (!bm->chargeThresholdInitDone) {
-					bm->setChargeThreshold(100);
-					bm->injectBottomOcv();
-					bm->chargeThresholdInitDone = true;
-				} else {
-					bm->injectBottomOcv();
-				}
-				// 首次 15s，之后每 10s 重注入
-				sender->setTimeoutMS(bm->chargeThresholdInitDone ? 10000 : 15000);
-			}
-		});
-		if (chargeThresholdTimer) {
-			if (workloop->addEventSource(chargeThresholdTimer) == kIOReturnSuccess) {
-				SYSLOG("bmgr", "charge threshold: scheduled in 15s, then OCV re-inject every 10s");
-				chargeThresholdTimer->setTimeoutMS(15000);
-			} else {
-				OSSafeReleaseNULL(chargeThresholdTimer);
-			}
-		}
-	}
-}
-
-bool BatteryManager::setChargeThreshold(uint32_t stopPercent) {
-	SYSLOG("bmgr", "charge threshold: probing HKEY (LEN0268)");
-
-	auto iterator = IORegistryIterator::iterateOver(gIOACPIPlane, kIORegistryIterateRecursively);
-	auto pnp = OSString::withCString("LEN0268");
-	IOACPIPlatformDevice *hkey = nullptr;
-	if (iterator) {
-		while (auto entry = iterator->getNextObject()) {
-			if (entry->compareName(pnp)) {
-				hkey = OSDynamicCast(IOACPIPlatformDevice, entry);
-				break;
-			}
-		}
-		iterator->release();
-	}
-	pnp->release();
-
-	if (!hkey) {
-		SYSLOG("bmgr", "charge threshold: HKEY (LEN0268) not found");
-		return false;
-	}
-
-	// BCSS: 设置充电停止阈值
-	// param = value | (battery << 8)，主电池 battery=1
-	// EC 认为 0 = 默认充到 100%，所以 >=100 时传 0 恢复充满
-	uint32_t value = (stopPercent >= 100) ? 0 : stopPercent;
-	UInt32 param = value | (1 << 8);
-	OSNumber *paramNum = OSNumber::withNumber(param, 32);
-	OSObject *params[1];
-	params[0] = paramNum;
-
-	UInt32 ret = 0;
-	IOReturn result = hkey->evaluateInteger("BCSS", &ret, params, 1);
-	paramNum->release();
-
-	// 结果写到 ioreg property（用户态 ioreg 可读，不依赖日志）
-	if (auto n = OSNumber::withNumber(static_cast<uint64_t>(result), 32)) {
-		hkey->setProperty("ChargeThresholdResult", n);
-		n->release();
-	}
-	if (auto n = OSNumber::withNumber(ret, 32)) {
-		hkey->setProperty("ChargeThresholdBcssReturn", n);
-		n->release();
-	}
-
-	// 读回 BCSG 确认当前停止阈值（参数 = battery 编号 1）
-	OSNumber *batteryNum = OSNumber::withNumber(1, 32);
-	OSObject *readParams[1];
-	readParams[0] = batteryNum;
-	UInt32 cur = 0;
-	IOReturn readResult = hkey->evaluateInteger("BCSG", &cur, readParams, 1);
-	batteryNum->release();
-	if (auto n = OSNumber::withNumber(static_cast<uint64_t>(readResult), 32)) {
-		hkey->setProperty("ChargeThresholdReadResult", n);
-		n->release();
-	}
-	if (auto n = OSNumber::withNumber(cur, 32)) {
-		hkey->setProperty("ChargeThresholdCurrent", n);
-		n->release();
-	}
-	if (auto n = OSNumber::withNumber(cur & 0xFF, 32)) {
-		hkey->setProperty("ChargeThresholdCurrentStop", n);
-		n->release();
-	}
-
-	// 读回验证：BCSS 写成功 + BCSG 读回成功 + 读回低 8 位 == 期望阈值，才算成功。
-	bool ok = (result == kIOReturnSuccess) &&
-	          (readResult == kIOReturnSuccess) &&
-	          ((cur & 0xFF) == value);
-
-	if (ok) {
-		SYSLOG("bmgr", "charge threshold: BCSS(%u) ok, readback=%u", value, cur & 0xFF);
-	} else {
-		SYSLOG("bmgr", "charge threshold: BCSS failed (write=0x%x read=0x%x readback=%u expected=%u)", result, readResult, cur & 0xFF, value);
-	}
-
-	return ok;
-}
-
-uint32_t BatteryManager::currentChargePercent() {
-	uint32_t soc = 0;
-	IOSimpleLockLock(stateLock);
-	if (batteriesCount > 0 && state.btInfo[0].connected) {
-		auto &st = state.btInfo[0].state;
-		if (st.chargeLevel > 0 && st.chargeLevel <= 100) {
-			soc = st.chargeLevel;
-		} else if (st.lastFullChargeCapacity > 0 &&
-				   st.lastFullChargeCapacity != BatteryInfo::ValueUnknown &&
-				   st.lastFullChargeCapacity <= BatteryInfo::ValueMax &&
-				   st.remainingCapacity != BatteryInfo::ValueUnknown &&
-				   st.remainingCapacity <= BatteryInfo::ValueMax) {
-			soc = st.remainingCapacity * 100 / st.lastFullChargeCapacity;
-		}
-	}
-	IOSimpleLockUnlock(stateLock);
-	return soc;
-}
-
-bool BatteryManager::tryStopCharging() {
-	// 已锁定且停充成功 → 复用锁定值，不重复写 EC。
-	if (translatorState == TranslatorState::Stopped)
-		return true;
-
-	// 首次停充信号时锁定「当前电量 + 1%」，之后不再跟随电量上涨。
-	// SMC 写回调是串行的，lockedStop/translatorState 的读写无需额外加锁。
-	if (lockedStop == 0) {
-		uint32_t soc = currentChargePercent();
-		uint32_t stop = (soc > 0) ? soc + 1 : 80;  // 读不到电量时用 80 兜底
-		if (stop > 99) stop = 99;
-		if (stop < 2) stop = 2;
-		lockedStop = stop;
-		SYSLOG("bmgr", "translator: stop point locked at %u (soc=%u)", stop, soc);
-	}
-
-	bool ok = setChargeThreshold(lockedStop);
-	translatorState = ok ? TranslatorState::Stopped : TranslatorState::Error;
-	if (!ok)
-		SYSLOG("bmgr", "translator: stop failed (state=Error, stop=%u)", lockedStop);
-	return ok;
-}
-
-bool BatteryManager::tryResumeCharging() {
-	lockedStop = 0;
-	bool ok = setChargeThreshold(100);  // 恢复充满
-	translatorState = ok ? TranslatorState::Idle : TranslatorState::Error;
-	if (!ok)
-		SYSLOG("bmgr", "translator: resume failed (state=Error)");
-	else
-		SYSLOG("bmgr", "translator: resume full ok (state=Idle)");
-	return ok;
-}
-
-void BatteryManager::injectBottomOcv() {
-	// powerd 读的是 AppleSmartBattery 节点的 "BatteryData" 嵌套字典里的
-	// "UsableBottomOcv"（开路电压 mV）和 "Dod0AtQualifiedQmax"（DOD0 支持标志）。
-	// 黑苹果电量计没有这两个字段，powerd 报 "Invalid key for UsableBottomOcv" ->
-	// SOC limit disabled -> 从不发 bvt0=1，翻译官收不到停充信号。
-	//
-	// 关键教训：BatteryData 是 AppleSmartBatteryManager 通过 setProperty 注册到
-	// IORegistry 的字典，注册后已被冻结为 immutable。直接 setObject 会触发
-	// "Trying to change a collection in the registry @OSCollection.cpp:70" panic。
-	// 所以必须先 OSDictionary::withDictionary 复制（副本 mutable），在副本上补字段，
-	// 再整体 setProperty 替换。系统驱动更新电量时也会整体覆盖，因此这里做成幂等：
-	// 字段已存在就跳过，缺失才补，并由外层周期 timer 反复调用。
-	auto iterator = IORegistryIterator::iterateOver(gIOServicePlane, kIORegistryIterateRecursively);
-	auto name = OSString::withCString("AppleSmartBattery");
-	if (iterator && name) {
-		while (auto entry = iterator->getNextObject()) {
-			if (entry->compareName(name)) {
-				auto batteryData = OSDynamicCast(OSDictionary, entry->getProperty("BatteryData"));
-				if (batteryData) {
-					bool missingOcv = batteryData->getObject("UsableBottomOcv") == nullptr;
-					bool missingDod0 = batteryData->getObject("Dod0AtQualifiedQmax") == nullptr;
-					if (missingOcv || missingDod0) {
-						auto copy = OSDictionary::withDictionary(batteryData);
-						if (copy) {
-							if (auto n = OSNumber::withNumber(14800ULL, 32)) {
-								copy->setObject("UsableBottomOcv", n);
-								n->release();
-							}
-							if (auto n = OSNumber::withNumber(0ULL, 32)) {
-								copy->setObject("Dod0AtQualifiedQmax", n);
-								n->release();
-							}
-							entry->setProperty("BatteryData", copy);
-							copy->release();
-							DBGLOG("bmgr", "ocv inject: re-injected UsableBottomOcv=14800 + Dod0AtQualifiedQmax=0");
-						}
-					}
-				} else {
-					DBGLOG("bmgr", "ocv inject: BatteryData dict not found yet");
-				}
-				break;
-			}
-		}
-		iterator->release();
-		name->release();
-	} else {
-		SYSLOG("bmgr", "ocv inject: failed to create iterator or name");
-	}
+	// 充电阈值控制（Cbetter）：延迟 15s 恢复充满 + 注入 OCV，之后每 10s 重注入。
+	Cbetter::initialize(workloop);
 }
 
 bool BatteryManager::batteriesConnected() {

@@ -3,6 +3,9 @@
 //  SMCBatteryManager
 //
 //  Copyright © 2018 usrsse2. All rights reserved.
+//  Modified portions Copyright © 2026 TomatoXfq.
+//
+//  BetterSMCBattery: added BNCR / BTLC / bvt0 / CHLS SMC key registration.
 //
 
 #include <VirtualSMCSDK/kern_vsmcapi.hpp>
@@ -10,6 +13,7 @@
 
 #include "SMCBatteryManager.hpp"
 #include "KeyImplementations.hpp"
+#include "Cbetter.hpp"
 #include <IOKit/battery/AppleSmartBatteryCommands.h>
 #include <Headers/kern_version.hpp>
 
